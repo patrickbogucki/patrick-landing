@@ -453,10 +453,17 @@
   transform: scaleX(1.12) scaleY(0.97);
 }
 
-.kinetic-slash:not(.is-on-edge) .kinetic-slash-bar {
+.kinetic-slash.is-snapped .kinetic-slash-bar {
   box-shadow:
-    0 0 16px rgb(57 255 20 / 75%),
-    0 0 34px rgb(57 255 20 / 45%);
+    0 0 14px rgb(57 255 20 / 70%),
+    0 0 28px rgb(57 255 20 / 40%);
+}
+
+.kinetic-slash-glow-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* Pre-feathered gradient glow (no live blur() filter pass during movement) */
@@ -571,13 +578,10 @@
 
 .projects-title-slash {
   display: block;
-  width: 0.16em;
-  height: 1.05em;
+  width: 0.105em;
+  height: 1em;
   background-color: var(--acid);
   transform: skewX(-16deg);
-  box-shadow:
-    0 0 12px rgb(57 255 20 / 85%),
-    0 0 28px rgb(57 255 20 / 65%);
   flex-shrink: 0;
 }
 

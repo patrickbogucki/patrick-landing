@@ -114,6 +114,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   const firstLineRef = useRef<HTMLSpanElement>(null);
   const lastLineRef = useRef<HTMLSpanElement>(null);
   const slashRef = useRef<HTMLButtonElement>(null);
+  const slashGlowWrapRef = useRef<HTMLSpanElement>(null);
   const projSlashRef = useRef<HTMLSpanElement>(null);
   const projectsSectionRef = useRef<HTMLElement>(null);
   const buttonElsRef = useRef<Record<string, HTMLElement | null>>({});
@@ -304,9 +305,14 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       const scY = slashSYSpringRef.current.value;
       slashEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) skewX(-16deg) scale(${scX.toFixed(4)}, ${scY.toFixed(4)})`;
 
-      // Keep glow clipped off the white side only when sitting on the split edge
+      // Keep glow clipped off the white side only when sitting on the split edge,
+      // and fade the glow smoothly to 0 as the slash scrolls down to Projects
       const onSplitEdge = qRaw < 0.02 && snapFade < 0.15;
       slashEl.classList.toggle("is-on-edge", onSplitEdge);
+      if (slashGlowWrapRef.current) {
+        const glowOpacity = clamp01(1 - q * 1.15);
+        slashGlowWrapRef.current.style.opacity = glowOpacity.toFixed(3);
+      }
 
       if (moving) {
         rafIdRef.current = requestAnimationFrame(frame);
@@ -387,7 +393,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       baseH,
       projX: projRect.left - shellRect.left + projRect.width / 2,
       projY: projRect.top - shellRect.top + projRect.height / 2,
-      projW: Math.max(8, projRect.width),
+      projW: Math.max(4, projRect.width),
       projH: Math.max(24, projRect.height),
       maxScroll: Math.max(0, se.scrollHeight - window.innerHeight),
       wide,
@@ -752,7 +758,9 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
         onClick={handleSlashClick}
       >
         <span className="kinetic-slash-bar" />
-        <span className="kinetic-slash-glow" />
+        <span ref={slashGlowWrapRef} className="kinetic-slash-glow-wrap">
+          <span className="kinetic-slash-glow" />
+        </span>
       </button>
     </div>
   );
