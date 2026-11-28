@@ -253,6 +253,7 @@
 
 /* Chamfered contact buttons with unclipped :focus-visible ring */
 .chamfer-btn-link {
+  position: relative;
   display: inline-block;
   text-decoration: none;
   color: inherit;
@@ -413,6 +414,10 @@
 .kinetic-slash.is-interactive {
   pointer-events: auto;
   cursor: pointer;
+}
+
+.kinetic-slash.is-interactive.is-snapped {
+  pointer-events: none;
 }
 
 /* Generous invisible click target around the angled bar */

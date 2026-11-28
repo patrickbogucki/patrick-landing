@@ -124,11 +124,15 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   const [travelReady, setTravelReady] = useState(false);
   const [isSplitLocked, setIsSplitLocked] = useState(false);
   const [slashInteractive, setSlashInteractive] = useState(false);
+  const [slashSnapped, setSlashSnapped] = useState(false);
 
   const activeBtnRef = useRef<string | null>(null);
+  const lastSnappedBtnRef = useRef<string | null>(null);
   const isSplitLockedRef = useRef<boolean>(false);
   const slashInteractiveRef = useRef<boolean>(false);
+  const slashSnappedRef = useRef<boolean>(false);
   const pointerXRef = useRef<number | null>(null);
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const scrollYRef = useRef<number>(0);
   const metricsRef = useRef<Measurements | null>(null);
   const reducedMotionRef = useRef<boolean>(false);
@@ -149,18 +153,28 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
     buttonElsRef.current[id] = el;
   }, []);
 
-  const handleActivateBtn = useCallback((id: string | null) => {
+  const handleActivateBtn = useCallback((id: string) => {
     activeBtnRef.current = id;
     setActiveBtnId(id);
   }, []);
 
-  const computeSnapTarget = useCallback((m: Measurements, s: number): { x: number; y: number } | null => {
-    if (!m.wide || s > 40 || isSplitLockedRef.current) return null;
+  const handleDeactivateBtn = useCallback((id: string) => {
+    if (activeBtnRef.current !== id) return;
+    activeBtnRef.current = null;
+    setActiveBtnId(null);
+  }, []);
 
-    // Snap only while directly hovering or focusing a button so moving into gaps snaps back
+  const computeSnapTarget = useCallback((m: Measurements, s: number): { x: number; y: number } | null => {
+    if (!m.wide || s > 40 || isSplitLockedRef.current || m.buttons.length === 0) {
+      lastSnappedBtnRef.current = null;
+      return null;
+    }
+
+    // 1. Actively hovered or focused button
     if (activeBtnRef.current) {
       const box = m.buttons.find((b) => b.id === activeBtnRef.current);
       if (box) {
+        lastSnappedBtnRef.current = box.id;
         return {
           x: box.right + 12,
           y: (box.top + box.bottom) / 2,
@@ -168,6 +182,37 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       }
     }
 
+    // 2. Keep the slash parked between buttons while the cursor stays in the button bar corridor
+    const p = pointerPosRef.current;
+    if (p && lastSnappedBtnRef.current && finePointerRef.current) {
+      let minLeft = Infinity;
+      let maxRight = -Infinity;
+      let minTop = Infinity;
+      let maxBottom = -Infinity;
+      for (const b of m.buttons) {
+        if (b.left < minLeft) minLeft = b.left;
+        if (b.right > maxRight) maxRight = b.right;
+        if (b.top < minTop) minTop = b.top;
+        if (b.bottom > maxBottom) maxBottom = b.bottom;
+      }
+      const inCorridor =
+        p.x >= minLeft &&
+        p.x <= maxRight + 28 &&
+        p.y >= minTop - 8 &&
+        p.y <= maxBottom + 8;
+
+      if (inCorridor) {
+        const held = m.buttons.find((b) => b.id === lastSnappedBtnRef.current);
+        if (held) {
+          return {
+            x: held.right + 12,
+            y: (held.top + held.bottom) / 2,
+          };
+        }
+      }
+    }
+
+    lastSnappedBtnRef.current = null;
     return null;
   }, []);
 
@@ -204,6 +249,11 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
 
       // 2. Target for floating slash
       const snap = computeSnapTarget(m, s);
+      const shouldBeSnapped = Boolean(snap && shouldBeInteractive);
+      if (slashSnappedRef.current !== shouldBeSnapped) {
+        slashSnappedRef.current = shouldBeSnapped;
+        setSlashSnapped(shouldBeSnapped);
+      }
       // Smoothly blend out snap over first 40px of scroll so there's zero pop
       const snapFade = snap ? clamp01(1 - s / 40) : 0;
 
@@ -381,6 +431,8 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       finePointerRef.current = e.matches;
       if (!e.matches) {
         pointerXRef.current = null;
+        pointerPosRef.current = null;
+        lastSnappedBtnRef.current = null;
       }
       scheduleTick();
     };
@@ -421,14 +473,20 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
     (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType !== "mouse" && !finePointerRef.current) return;
       const hero = heroRef.current;
-      if (!hero) return;
+      const shell = shellRef.current;
+      if (!hero || !shell) return;
       const heroRect = hero.getBoundingClientRect();
+      const shellRect = shell.getBoundingClientRect();
 
       const mx = e.clientX - heroRect.left;
       const my = e.clientY - heroRect.top;
       if (my < 0 || my > heroRect.height) return;
 
       pointerXRef.current = Math.max(0, Math.min(heroRect.width, mx));
+      pointerPosRef.current = {
+        x: e.clientX - shellRect.left,
+        y: e.clientY - shellRect.top,
+      };
       scheduleTick();
     },
     [scheduleTick]
@@ -436,6 +494,8 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
 
   const handleHeroPointerLeave = useCallback(() => {
     pointerXRef.current = null;
+    pointerPosRef.current = null;
+    lastSnappedBtnRef.current = null;
     scheduleTick();
   }, [scheduleTick]);
 
@@ -564,6 +624,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
                       isPressed={pressedBtnId === link.id}
                       onRegisterEl={registerButtonEl}
                       onActivate={handleActivateBtn}
+                      onDeactivate={handleDeactivateBtn}
                       onPressChange={setPressedBtnId}
                     />
                   ))}
@@ -674,6 +735,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
           travelReady ? "is-ready" : "",
           slashInteractive ? "is-interactive" : "",
           slashInteractive && isSplitLocked ? "is-locked" : "",
+          slashSnapped ? "is-snapped" : "",
         ]
           .filter(Boolean)
           .join(" ")}

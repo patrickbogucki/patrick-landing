@@ -11,7 +11,8 @@ interface ChamferButtonProps {
   isActive?: boolean;
   isPressed?: boolean;
   onRegisterEl?: (id: string, el: HTMLElement | null) => void;
-  onActivate?: (id: string | null) => void;
+  onActivate?: (id: string) => void;
+  onDeactivate?: (id: string) => void;
   onPressChange?: (id: string | null) => void;
 }
 
@@ -25,6 +26,7 @@ export function ChamferButton({
   isPressed = false,
   onRegisterEl,
   onActivate,
+  onDeactivate,
   onPressChange,
 }: ChamferButtonProps) {
   const faceClass = [
@@ -55,12 +57,12 @@ export function ChamferButton({
       rel={isExternal ? "noopener noreferrer" : undefined}
       onMouseEnter={() => onActivate?.(id)}
       onMouseLeave={() => {
-        onActivate?.(null);
+        onDeactivate?.(id);
         onPressChange?.(null);
       }}
       onFocus={() => onActivate?.(id)}
       onBlur={() => {
-        onActivate?.(null);
+        onDeactivate?.(id);
         onPressChange?.(null);
       }}
       onPointerDown={() => onPressChange?.(id)}
