@@ -177,7 +177,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 20px;
+  gap: 26px;
 }
 
 /* Display typography */
@@ -394,6 +394,11 @@
   top: 0;
   left: 0;
   z-index: 5;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
   pointer-events: none;
   transform-origin: center center;
   will-change: transform;
@@ -405,45 +410,112 @@
   opacity: 1;
 }
 
+.kinetic-slash.is-interactive {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Generous invisible click target around the angled bar */
+.kinetic-slash.is-interactive::before {
+  content: "";
+  position: absolute;
+  inset: -6px -14px;
+}
+
+.kinetic-slash:focus-visible {
+  outline: 3px solid var(--acid);
+  outline-offset: 8px;
+}
+
 .kinetic-slash-bar {
   position: relative;
   display: block;
   width: 100%;
   height: 100%;
   background-color: var(--acid);
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+@media (hover: hover) {
+  .kinetic-slash.is-interactive:hover .kinetic-slash-bar {
+    transform: scaleX(1.26);
+  }
+}
+
+.kinetic-slash.is-interactive:active .kinetic-slash-bar {
+  transform: scaleX(1.12) scaleY(0.97);
+}
+
+.kinetic-slash:not(.is-on-edge) .kinetic-slash-bar {
+  box-shadow:
+    0 0 16px rgb(57 255 20 / 75%),
+    0 0 34px rgb(57 255 20 / 45%);
 }
 
 /* Pre-feathered gradient glow (no live blur() filter pass during movement) */
 .kinetic-slash-glow {
   position: absolute;
-  inset: -28px -32px;
+  inset: -48px -64px;
   pointer-events: none;
   z-index: -1;
   background: radial-gradient(
-    ellipse 60% 52% at 50% 50%,
-    rgb(57 255 20 / 55%) 0%,
-    rgb(57 255 20 / 22%) 42%,
-    rgb(57 255 20 / 0%) 74%
+    ellipse 64% 56% at 50% 50%,
+    rgb(57 255 20 / 90%) 0%,
+    rgb(57 255 20 / 52%) 34%,
+    rgb(57 255 20 / 18%) 62%,
+    rgb(57 255 20 / 0%) 84%
   );
   transition: clip-path 180ms ease;
 }
 
 .kinetic-slash.is-on-edge .kinetic-slash-glow {
-  clip-path: inset(-20px 50% -20px -20px);
+  clip-path: inset(-60px 50% -60px -80px);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .kinetic-slash-glow {
     animation: slash-glow-breathe 2.6s ease-in-out infinite alternate;
   }
+
+  .kinetic-slash.is-locked .kinetic-slash-bar {
+    animation: slash-lock-pulse 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .kinetic-slash.is-locked .kinetic-slash-glow {
+    animation: slash-lock-glow-pulse 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
 }
 
 @keyframes slash-glow-breathe {
   from {
-    opacity: 0.35;
+    opacity: 0.6;
   }
   to {
-    opacity: 0.95;
+    opacity: 1;
+  }
+}
+
+@keyframes slash-lock-pulse {
+  from {
+    scale: 1 1;
+    opacity: 0.85;
+  }
+  to {
+    scale: 1.24 1.03;
+    opacity: 1;
+  }
+}
+
+@keyframes slash-lock-glow-pulse {
+  from {
+    scale: 0.95;
+    opacity: 0.55;
+  }
+  to {
+    scale: 1.25;
+    opacity: 1;
   }
 }
 
@@ -498,7 +570,9 @@
   height: 1.05em;
   background-color: var(--acid);
   transform: skewX(-16deg);
-  box-shadow: 0 0 18px rgb(57 255 20 / 45%);
+  box-shadow:
+    0 0 12px rgb(57 255 20 / 85%),
+    0 0 28px rgb(57 255 20 / 65%);
   flex-shrink: 0;
 }
 
@@ -788,12 +862,19 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-line,
   .hero-scroll-cue-icon,
-  .kinetic-slash-glow {
+  .kinetic-slash-glow,
+  .kinetic-slash.is-locked .kinetic-slash-bar,
+  .kinetic-slash.is-locked .kinetic-slash-glow {
     animation: none;
   }
 
   .kinetic-slash-glow {
-    opacity: 0.45;
+    opacity: 0.75;
+  }
+
+  .kinetic-slash.is-locked .kinetic-slash-bar,
+  .kinetic-slash.is-locked .kinetic-slash-glow {
+    scale: none;
   }
 
   .chamfer-btn-face,
@@ -811,6 +892,8 @@
   .chamfer-btn-link:hover .chamfer-btn-face svg,
   .chamfer-btn-link:focus-visible .chamfer-btn-face svg,
   .chamfer-btn-face.is-active svg,
+  .kinetic-slash.is-interactive:hover .kinetic-slash-bar,
+  .kinetic-slash.is-interactive:active .kinetic-slash-bar,
   .project-card-link:hover .project-card-surface,
   .project-card-link:focus-visible .project-card-surface,
   .project-card-link:active .project-card-surface,

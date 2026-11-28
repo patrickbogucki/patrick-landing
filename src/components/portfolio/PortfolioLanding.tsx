@@ -113,7 +113,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   const nameRef = useRef<HTMLHeadingElement>(null);
   const firstLineRef = useRef<HTMLSpanElement>(null);
   const lastLineRef = useRef<HTMLSpanElement>(null);
-  const slashRef = useRef<HTMLDivElement>(null);
+  const slashRef = useRef<HTMLButtonElement>(null);
   const projSlashRef = useRef<HTMLSpanElement>(null);
   const projectsSectionRef = useRef<HTMLElement>(null);
   const buttonElsRef = useRef<Record<string, HTMLElement | null>>({});
@@ -122,10 +122,13 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   const [pressedBtnId, setPressedBtnId] = useState<string | null>(null);
   const [cueActive, setCueActive] = useState(false);
   const [travelReady, setTravelReady] = useState(false);
+  const [isSplitLocked, setIsSplitLocked] = useState(false);
+  const [slashInteractive, setSlashInteractive] = useState(false);
 
   const activeBtnRef = useRef<string | null>(null);
+  const isSplitLockedRef = useRef<boolean>(false);
+  const slashInteractiveRef = useRef<boolean>(false);
   const pointerXRef = useRef<number | null>(null);
-  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const scrollYRef = useRef<number>(0);
   const metricsRef = useRef<Measurements | null>(null);
   const reducedMotionRef = useRef<boolean>(false);
@@ -152,34 +155,16 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   }, []);
 
   const computeSnapTarget = useCallback((m: Measurements, s: number): { x: number; y: number } | null => {
-    if (!m.wide || s > 40) return null;
+    if (!m.wide || s > 40 || isSplitLockedRef.current) return null;
 
-    // 1. Direct hover/focus on a button
+    // Snap only while directly hovering or focusing a button so moving into gaps snaps back
     if (activeBtnRef.current) {
       const box = m.buttons.find((b) => b.id === activeBtnRef.current);
       if (box) {
         return {
-          x: box.right + 10,
+          x: box.right + 12,
           y: (box.top + box.bottom) / 2,
         };
-      }
-    }
-
-    // 2. Magnetic proximity near a button (fine pointer only)
-    const p = pointerPosRef.current;
-    if (p && finePointerRef.current) {
-      for (const box of m.buttons) {
-        if (
-          p.x >= box.left - 18 &&
-          p.x <= box.right + 22 &&
-          p.y >= box.top - 24 &&
-          p.y <= box.bottom + 24
-        ) {
-          return {
-            x: box.right + 10,
-            y: (box.top + box.bottom) / 2,
-          };
-        }
       }
     }
 
@@ -204,9 +189,18 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       const qRaw = clamp01(s / sEnd);
       const q = easeInOutCubic(qRaw);
 
-      // 1. Target for diagonal split (follows pointer smoothly on wide screens; never jumps on button snap)
+      // 1. Target for diagonal split (locked to center when user locks it, otherwise follows pointer smoothly)
       const splitTarget =
-        m.wide && pointerXRef.current !== null ? pointerXRef.current : m.width * 0.5;
+        m.wide && !isSplitLockedRef.current && pointerXRef.current !== null
+          ? pointerXRef.current
+          : m.width * 0.5;
+
+      // Only keep the slash clickable on desktop while anchored in the hero
+      const shouldBeInteractive = m.wide && qRaw < 0.05;
+      if (slashInteractiveRef.current !== shouldBeInteractive) {
+        slashInteractiveRef.current = shouldBeInteractive;
+        setSlashInteractive(shouldBeInteractive);
+      }
 
       // 2. Target for floating slash
       const snap = computeSnapTarget(m, s);
@@ -387,7 +381,6 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       finePointerRef.current = e.matches;
       if (!e.matches) {
         pointerXRef.current = null;
-        pointerPosRef.current = null;
       }
       scheduleTick();
     };
@@ -428,20 +421,14 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
     (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType !== "mouse" && !finePointerRef.current) return;
       const hero = heroRef.current;
-      const shell = shellRef.current;
-      if (!hero || !shell) return;
+      if (!hero) return;
       const heroRect = hero.getBoundingClientRect();
-      const shellRect = shell.getBoundingClientRect();
 
       const mx = e.clientX - heroRect.left;
       const my = e.clientY - heroRect.top;
       if (my < 0 || my > heroRect.height) return;
 
       pointerXRef.current = Math.max(0, Math.min(heroRect.width, mx));
-      pointerPosRef.current = {
-        x: e.clientX - shellRect.left,
-        y: e.clientY - shellRect.top,
-      };
       scheduleTick();
     },
     [scheduleTick]
@@ -449,9 +436,43 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
 
   const handleHeroPointerLeave = useCallback(() => {
     pointerXRef.current = null;
-    pointerPosRef.current = null;
     scheduleTick();
   }, [scheduleTick]);
+
+  const handleHeroClick = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      const m = metricsRef.current;
+      if (!m?.wide || isSplitLockedRef.current) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest("a, button")) return;
+
+      isSplitLockedRef.current = true;
+      setIsSplitLocked(true);
+      scheduleTick();
+    },
+    [scheduleTick]
+  );
+
+  const handleSlashClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      const m = metricsRef.current;
+      if (!m?.wide) return;
+
+      const nextLocked = !isSplitLockedRef.current;
+      isSplitLockedRef.current = nextLocked;
+      setIsSplitLocked(nextLocked);
+
+      if (!nextLocked && heroRef.current) {
+        const heroRect = heroRef.current.getBoundingClientRect();
+        // Mouse clicks have real coordinates; keyboard activation (detail === 0) leaves pointerXRef alone
+        if (e.detail > 0) {
+          pointerXRef.current = Math.max(0, Math.min(heroRect.width, e.clientX - heroRect.left));
+        }
+      }
+      scheduleTick();
+    },
+    [scheduleTick]
+  );
 
   const smoothScrollTo = useCallback((targetY: number, duration = 680) => {
     if (scrollAnimRef.current !== null) {
@@ -524,6 +545,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
           aria-label="Introduction"
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
+          onClick={handleHeroClick}
         >
           {/* Semantic & interactive primary light layer */}
           <div className="hero-layer hero-light">
@@ -643,14 +665,33 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
       </main>
 
       {/* GPU-composited traveling neon slash */}
-      <div
+      <button
         ref={slashRef}
-        className={`kinetic-slash is-on-edge${travelReady ? " is-ready" : ""}`}
-        aria-hidden="true"
+        type="button"
+        className={[
+          "kinetic-slash",
+          "is-on-edge",
+          travelReady ? "is-ready" : "",
+          slashInteractive ? "is-interactive" : "",
+          slashInteractive && isSplitLocked ? "is-locked" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        tabIndex={slashInteractive ? 0 : -1}
+        aria-hidden={slashInteractive ? undefined : true}
+        aria-pressed={slashInteractive ? isSplitLocked : undefined}
+        aria-label={
+          slashInteractive
+            ? isSplitLocked
+              ? "Unlock split line to follow cursor"
+              : "Lock split line to center"
+            : undefined
+        }
+        onClick={handleSlashClick}
       >
         <span className="kinetic-slash-bar" />
         <span className="kinetic-slash-glow" />
-      </div>
+      </button>
     </div>
   );
 }
