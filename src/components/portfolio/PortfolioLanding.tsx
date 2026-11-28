@@ -35,7 +35,6 @@ const CONTACT_LINKS: ContactLink[] = [
 
 const TAN_16 = 0.28674538575; // tan(16deg)
 const WIDE_BREAKPOINT = 820;
-const SNAP_SCALE = 0.34;
 
 interface RectBox {
   id: string;
@@ -165,57 +164,69 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
     setActiveBtnId(null);
   }, []);
 
-  const computeSnapTarget = useCallback((m: Measurements, s: number): { x: number; y: number } | null => {
-    if (!m.wide || s > 40 || isSplitLockedRef.current || m.buttons.length === 0) {
-      lastSnappedBtnRef.current = null;
-      return null;
-    }
+  const computeSnapTarget = useCallback(
+    (
+      m: Measurements,
+      s: number
+    ): { x: number; y: number; scaleX: number; scaleY: number } | null => {
+      if (!m.wide || s > 40 || isSplitLockedRef.current || m.buttons.length === 0) {
+        lastSnappedBtnRef.current = null;
+        return null;
+      }
 
-    // 1. Actively hovered or focused button
-    if (activeBtnRef.current) {
-      const box = m.buttons.find((b) => b.id === activeBtnRef.current);
-      if (box) {
-        lastSnappedBtnRef.current = box.id;
+      const toSnapRect = (box: RectBox) => {
+        const btnH = Math.max(36, box.bottom - box.top);
+        const snapH = btnH * 0.88;
+        const snapW = Math.max(6, btnH * 0.14);
         return {
           x: box.right + 12,
           y: (box.top + box.bottom) / 2,
+          scaleX: snapW / m.baseW,
+          scaleY: snapH / m.baseH,
         };
-      }
-    }
+      };
 
-    // 2. Keep the slash parked between buttons while the cursor stays in the button bar corridor
-    const p = pointerPosRef.current;
-    if (p && lastSnappedBtnRef.current && finePointerRef.current) {
-      let minLeft = Infinity;
-      let maxRight = -Infinity;
-      let minTop = Infinity;
-      let maxBottom = -Infinity;
-      for (const b of m.buttons) {
-        if (b.left < minLeft) minLeft = b.left;
-        if (b.right > maxRight) maxRight = b.right;
-        if (b.top < minTop) minTop = b.top;
-        if (b.bottom > maxBottom) maxBottom = b.bottom;
-      }
-      const inCorridor =
-        p.x >= minLeft &&
-        p.x <= maxRight + 28 &&
-        p.y >= minTop - 8 &&
-        p.y <= maxBottom + 8;
-
-      if (inCorridor) {
-        const held = m.buttons.find((b) => b.id === lastSnappedBtnRef.current);
-        if (held) {
-          return {
-            x: held.right + 12,
-            y: (held.top + held.bottom) / 2,
-          };
+      // 1. Actively hovered or focused button
+      if (activeBtnRef.current) {
+        const box = m.buttons.find((b) => b.id === activeBtnRef.current);
+        if (box) {
+          lastSnappedBtnRef.current = box.id;
+          return toSnapRect(box);
         }
       }
-    }
 
-    lastSnappedBtnRef.current = null;
-    return null;
-  }, []);
+      // 2. Keep the slash parked between buttons while the cursor stays in the button bar corridor
+      const p = pointerPosRef.current;
+      if (p && lastSnappedBtnRef.current && finePointerRef.current) {
+        let minLeft = Infinity;
+        let maxRight = -Infinity;
+        let minTop = Infinity;
+        let maxBottom = -Infinity;
+        for (const b of m.buttons) {
+          if (b.left < minLeft) minLeft = b.left;
+          if (b.right > maxRight) maxRight = b.right;
+          if (b.top < minTop) minTop = b.top;
+          if (b.bottom > maxBottom) maxBottom = b.bottom;
+        }
+        const inCorridor =
+          p.x >= minLeft &&
+          p.x <= maxRight + 28 &&
+          p.y >= minTop - 8 &&
+          p.y <= maxBottom + 8;
+
+        if (inCorridor) {
+          const held = m.buttons.find((b) => b.id === lastSnappedBtnRef.current);
+          if (held) {
+            return toSnapRect(held);
+          }
+        }
+      }
+
+      lastSnappedBtnRef.current = null;
+      return null;
+    },
+    []
+  );
 
   const tick = useCallback(
     function frame(now: number) {
@@ -263,15 +274,16 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
 
       const heroTargetX = snap ? lerp(heroRestX, snap.x, snapFade) : heroRestX;
       const heroTargetY = snap ? lerp(heroRestY, snap.y, snapFade) : heroRestY;
-      const heroTargetScale = snap ? lerp(1, SNAP_SCALE, snapFade) : 1;
+      const heroTargetScaleX = snap ? lerp(1, snap.scaleX, snapFade) : 1;
+      const heroTargetScaleY = snap ? lerp(1, snap.scaleY, snapFade) : 1;
 
       const projScaleX = m.projW / m.baseW;
       const projScaleY = m.projH / m.baseH;
 
       const targetX = lerp(heroTargetX, m.projX, q);
       const targetY = lerp(heroTargetY, m.projY, q);
-      const targetSX = lerp(heroTargetScale, projScaleX, q);
-      const targetSY = lerp(heroTargetScale, projScaleY, q);
+      const targetSX = lerp(heroTargetScaleX, projScaleX, q);
+      const targetSY = lerp(heroTargetScaleY, projScaleY, q);
 
       let moving = false;
       if (reducedMotionRef.current) {
