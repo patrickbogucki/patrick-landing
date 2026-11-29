@@ -71,14 +71,15 @@ function stepSpring(
   target: number,
   stiffness: number,
   damping: number,
-  dt: number
+  dt: number,
+  epsilon = 0.05
 ): boolean {
   const force = (target - state.value) * stiffness;
   const accel = force - state.velocity * damping;
   state.velocity += accel * dt;
   state.value += state.velocity * dt;
 
-  if (Math.abs(target - state.value) < 0.05 && Math.abs(state.velocity) < 0.05) {
+  if (Math.abs(target - state.value) < epsilon && Math.abs(state.velocity) < epsilon) {
     state.value = target;
     state.velocity = 0;
     return false;
@@ -144,12 +145,18 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   const lastTimeRef = useRef<number>(0);
   const scrollAnimRef = useRef<number | null>(null);
 
-  // Continuous spring states
+  // Continuous spring states: slash derives directly from splitSpring when on the edge
+  // so it tracks the diagonal cut with zero lag.
   const splitSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
-  const slashXSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
-  const slashYSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
-  const slashSXSpringRef = useRef<SpringVal>({ value: 1, velocity: 0 });
-  const slashSYSpringRef = useRef<SpringVal>({ value: 1, velocity: 0 });
+  const introSYSpringRef = useRef<SpringVal>({ value: 1, velocity: 0 });
+  const qSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
+  const snapBlendSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
+  const snapXSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
+  const snapYSpringRef = useRef<SpringVal>({ value: 0, velocity: 0 });
+  const snapSXSpringRef = useRef<SpringVal>({ value: 1, velocity: 0 });
+  const snapSYSpringRef = useRef<SpringVal>({ value: 1, velocity: 0 });
+  const lastSnapRef = useRef<{ x: number; y: number; scaleX: number; scaleY: number } | null>(null);
+  const wasSnappedRef = useRef<boolean>(false);
   const hasInitializedRef = useRef<boolean>(false);
 
   const registerButtonEl = useCallback((id: string, el: HTMLElement | null) => {
@@ -262,7 +269,7 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
         setSlashInteractive(shouldBeInteractive);
       }
 
-      // 2. Target for floating slash
+      // 2. Target for floating slash (blend factors for snap-to-button and scroll-to-projects)
       const snap = computeSnapTarget(m, s);
       const shouldBeSnapped = Boolean(snap && shouldBeInteractive);
       if (slashSnappedRef.current !== shouldBeSnapped) {
@@ -270,62 +277,97 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
         setSlashSnapped(shouldBeSnapped);
       }
       // Smoothly blend out snap over first 40px of scroll so there's zero pop
-      const snapFade = snap ? clamp01(1 - s / 40) : 0;
+      const snapTargetBlend = snap ? clamp01(1 - s / 40) : 0;
 
-      const heroRestX = m.wide ? splitSpringRef.current.value : m.width * 0.5;
-      const heroRestY = m.pivotY;
-
-      const heroTargetX = snap ? lerp(heroRestX, snap.x, snapFade) : heroRestX;
-      const heroTargetY = snap ? lerp(heroRestY, snap.y, snapFade) : heroRestY;
-      const heroTargetScaleX = snap ? lerp(1, snap.scaleX, snapFade) : 1;
-      const heroTargetScaleY = snap ? lerp(1, snap.scaleY, snapFade) : 1;
-
-      const projScaleX = m.projW / m.baseW;
-      const projScaleY = m.projH / m.baseH;
-
-      const targetX = lerp(heroTargetX, m.projX, q);
-      const targetY = lerp(heroTargetY, m.projY, q);
-      const targetSX = lerp(heroTargetScaleX, projScaleX, q);
-      const targetSY = lerp(heroTargetScaleY, projScaleY, q);
+      if (snap) {
+        if (!wasSnappedRef.current && snapBlendSpringRef.current.value < 0.02) {
+          snapXSpringRef.current = { value: snap.x, velocity: 0 };
+          snapYSpringRef.current = { value: snap.y, velocity: 0 };
+          snapSXSpringRef.current = { value: snap.scaleX, velocity: 0 };
+          snapSYSpringRef.current = { value: snap.scaleY, velocity: 0 };
+        }
+        lastSnapRef.current = snap;
+        wasSnappedRef.current = true;
+      } else {
+        wasSnappedRef.current = false;
+      }
 
       let moving = false;
       if (reducedMotionRef.current) {
-        splitSpringRef.current.value = m.width * 0.5;
-        slashXSpringRef.current.value = targetX;
-        slashYSpringRef.current.value = targetY;
-        slashSXSpringRef.current.value = targetSX;
-        slashSYSpringRef.current.value = targetSY;
+        splitSpringRef.current = { value: m.width * 0.5, velocity: 0 };
+        introSYSpringRef.current = { value: 1, velocity: 0 };
+        qSpringRef.current = { value: q, velocity: 0 };
+        snapBlendSpringRef.current = { value: snapTargetBlend, velocity: 0 };
+        if (lastSnapRef.current) {
+          snapXSpringRef.current = { value: lastSnapRef.current.x, velocity: 0 };
+          snapYSpringRef.current = { value: lastSnapRef.current.y, velocity: 0 };
+          snapSXSpringRef.current = { value: lastSnapRef.current.scaleX, velocity: 0 };
+          snapSYSpringRef.current = { value: lastSnapRef.current.scaleY, velocity: 0 };
+        }
       } else {
-        // Spring for split line
-        moving = stepSpring(splitSpringRef.current, splitTarget, 190, 25, dt) || moving;
-        // Snappier spring when traveling on scroll so it tracks scroll crisply
-        const posStiffness = qRaw > 0.01 ? 300 : 210;
-        const posDamping = qRaw > 0.01 ? 31 : 25;
-        moving = stepSpring(slashXSpringRef.current, targetX, posStiffness, posDamping, dt) || moving;
-        moving = stepSpring(slashYSpringRef.current, targetY, posStiffness, posDamping, dt) || moving;
-        moving = stepSpring(slashSXSpringRef.current, targetSX, 240, 26, dt) || moving;
-        moving = stepSpring(slashSYSpringRef.current, targetSY, 240, 26, dt) || moving;
+        moving = stepSpring(splitSpringRef.current, splitTarget, 190, 25, dt, 0.05) || moving;
+        moving = stepSpring(introSYSpringRef.current, 1, 240, 28, dt, 0.0005) || moving;
+        moving = stepSpring(qSpringRef.current, q, 300, 35, dt, 0.0005) || moving;
+        moving =
+          stepSpring(snapBlendSpringRef.current, snapTargetBlend, 280, 34, dt, 0.0005) || moving;
+
+        if (lastSnapRef.current && (snap || snapBlendSpringRef.current.value > 0.0005)) {
+          moving =
+            stepSpring(snapXSpringRef.current, lastSnapRef.current.x, 260, 32, dt, 0.05) || moving;
+          moving =
+            stepSpring(snapYSpringRef.current, lastSnapRef.current.y, 260, 32, dt, 0.05) || moving;
+          moving =
+            stepSpring(snapSXSpringRef.current, lastSnapRef.current.scaleX, 260, 32, dt, 0.0005) ||
+            moving;
+          moving =
+            stepSpring(snapSYSpringRef.current, lastSnapRef.current.scaleY, 260, 32, dt, 0.0005) ||
+            moving;
+        }
+      }
+
+      if (!snap && snapBlendSpringRef.current.value === 0) {
+        lastSnapRef.current = null;
       }
 
       // Write clip-path on dark layer (GPU composited polygon)
       const cx = splitSpringRef.current.value;
       const topX = cx + m.pivotY * TAN_16;
       const botX = cx - (m.heroHeight - m.pivotY) * TAN_16;
-      darkEl.style.clipPath = `polygon(0 0, ${topX.toFixed(1)}px 0, ${botX.toFixed(1)}px 100%, 0 100%)`;
+      darkEl.style.clipPath = `polygon(0 0, ${topX.toFixed(2)}px 0, ${botX.toFixed(2)}px 100%, 0 100%)`;
+
+      const snapBlend = clamp01(snapBlendSpringRef.current.value);
+      const qBlend = clamp01(qSpringRef.current.value);
+
+      const heroRestX = m.wide ? cx : m.width * 0.5;
+      const heroRestY = m.pivotY;
+      const hasSnapBox = Boolean(lastSnapRef.current);
+
+      const heroTargetX = hasSnapBox ? lerp(heroRestX, snapXSpringRef.current.value, snapBlend) : heroRestX;
+      const heroTargetY = hasSnapBox ? lerp(heroRestY, snapYSpringRef.current.value, snapBlend) : heroRestY;
+      const heroTargetSX = hasSnapBox ? lerp(1, snapSXSpringRef.current.value, snapBlend) : 1;
+      const heroTargetSY = hasSnapBox
+        ? lerp(introSYSpringRef.current.value, snapSYSpringRef.current.value, snapBlend)
+        : introSYSpringRef.current.value;
+
+      const projScaleX = m.projW / m.baseW;
+      const projScaleY = m.projH / m.baseH;
+
+      const finalX = lerp(heroTargetX, m.projX, qBlend);
+      const finalY = lerp(heroTargetY, m.projY, qBlend);
+      const finalSX = lerp(heroTargetSX, projScaleX, qBlend);
+      const finalSY = lerp(heroTargetSY, projScaleY, qBlend);
 
       // Write transform on floating slash (GPU composited translate3d + skewX + scale)
-      const sx = slashXSpringRef.current.value - m.baseW / 2;
-      const sy = slashYSpringRef.current.value - m.baseH / 2;
-      const scX = slashSXSpringRef.current.value;
-      const scY = slashSYSpringRef.current.value;
-      slashEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) skewX(-16deg) scale(${scX.toFixed(4)}, ${scY.toFixed(4)})`;
+      const sx = finalX - m.baseW / 2;
+      const sy = finalY - m.baseH / 2;
+      slashEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) skewX(-16deg) scale(${finalSX.toFixed(4)}, ${finalSY.toFixed(4)})`;
 
       // Keep glow clipped off the white side only when sitting on the split edge,
       // and fade the glow smoothly to 0 as the slash scrolls down to Projects
-      const onSplitEdge = qRaw < 0.02 && snapFade < 0.15;
+      const onSplitEdge = qBlend < 0.02 && snapBlend < 0.08;
       slashEl.classList.toggle("is-on-edge", onSplitEdge);
       if (slashGlowWrapRef.current) {
-        const glowOpacity = clamp01(1 - q * 1.15);
+        const glowOpacity = clamp01(1 - qBlend * 1.15);
         slashGlowWrapRef.current.style.opacity = glowOpacity.toFixed(3);
       }
 
@@ -420,11 +462,12 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
     if (!hasInitializedRef.current) {
       hasInitializedRef.current = true;
       const startSplit = reducedMotionRef.current ? width * 0.5 : -width * 0.22;
+      const initSEnd = Math.max(1, Math.min(heroHeight * 0.92, nextMetrics.maxScroll || heroHeight));
+      const initQ = easeInOutCubic(clamp01(scrollYRef.current / initSEnd));
       splitSpringRef.current = { value: startSplit, velocity: 0 };
-      slashXSpringRef.current = { value: startSplit, velocity: 0 };
-      slashYSpringRef.current = { value: pivotY, velocity: 0 };
-      slashSXSpringRef.current = { value: 1, velocity: 0 };
-      slashSYSpringRef.current = { value: reducedMotionRef.current ? 1 : 0.08, velocity: 0 };
+      introSYSpringRef.current = { value: reducedMotionRef.current ? 1 : 0.08, velocity: 0 };
+      qSpringRef.current = { value: initQ, velocity: 0 };
+      snapBlendSpringRef.current = { value: 0, velocity: 0 };
       setTravelReady(true);
     }
 
