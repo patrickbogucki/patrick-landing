@@ -512,10 +512,6 @@
     animation: slash-glow-breathe 2.6s ease-in-out infinite alternate;
   }
 
-  .kinetic-slash.is-locked .kinetic-slash-bar {
-    animation: slash-lock-pulse 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-  }
-
   .kinetic-slash.is-locked .kinetic-slash-glow {
     animation: slash-lock-glow-pulse 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   }
@@ -530,24 +526,13 @@
   }
 }
 
-@keyframes slash-lock-pulse {
-  from {
-    scale: 1 1;
-    opacity: 0.85;
-  }
-  to {
-    scale: 1.24 1.03;
-    opacity: 1;
-  }
-}
-
 @keyframes slash-lock-glow-pulse {
   from {
-    scale: 0.95;
-    opacity: 0.55;
+    scale: 0.9;
+    opacity: 0.35;
   }
   to {
-    scale: 1.25;
+    scale: 1.3;
     opacity: 1;
   }
 }
@@ -900,7 +885,6 @@
   .hero-line,
   .hero-scroll-cue-icon,
   .kinetic-slash-glow,
-  .kinetic-slash.is-locked .kinetic-slash-bar,
   .kinetic-slash.is-locked .kinetic-slash-glow {
     animation: none;
   }
@@ -909,7 +893,6 @@
     opacity: 0.75;
   }
 
-  .kinetic-slash.is-locked .kinetic-slash-bar,
   .kinetic-slash.is-locked .kinetic-slash-glow {
     scale: none;
   }
