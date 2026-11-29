@@ -1,5 +1,12 @@
 [
   {
+    "title": "Commute Traffic Cams",
+    "url": "https://traffic.patrickbogucki.com",
+    "description": "A static web app showing sequential live traffic camera feeds along the South Surrey to Downtown Vancouver commute, with time-aware routing, detours, and an interactive route map.",
+    "tags": ["HTML", "CSS", "JavaScript"],
+    "color": "green"
+  },
+  {
     "title": "Higher / Lower",
     "url": "https://higher-lower.patrickbogucki.com",
     "description": "A live multiplayer guessing game where a host presents numbers and players compete to predict whether the next value will be higher or lower. The last player standing wins.",
