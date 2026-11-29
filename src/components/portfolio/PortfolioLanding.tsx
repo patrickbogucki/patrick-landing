@@ -14,12 +14,6 @@ interface ContactLink {
 
 const CONTACT_LINKS: ContactLink[] = [
   {
-    id: "github",
-    label: "GitHub",
-    href: "https://github.com/patrickbogucki",
-    isExternal: true,
-  },
-  {
     id: "linkedin",
     label: "LinkedIn",
     href: "https://www.linkedin.com/in/patrick-bogucki-5095b81b/?originalSubdomain=ca",
@@ -30,6 +24,12 @@ const CONTACT_LINKS: ContactLink[] = [
     label: "Email",
     href: "mailto:patrickbogucki@gmail.com",
     isExternal: false,
+  },
+  {
+    id: "github",
+    label: "GitHub",
+    href: "https://github.com/patrickbogucki",
+    isExternal: true,
   },
 ];
 
