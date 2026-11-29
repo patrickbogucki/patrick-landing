@@ -519,49 +519,62 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
     };
     const onResize = () => measure();
 
+    const resetPointer = () => {
+      if (
+        pointerXRef.current === null &&
+        pointerPosRef.current === null &&
+        lastSnappedBtnRef.current === null
+      ) {
+        return;
+      }
+      pointerXRef.current = null;
+      pointerPosRef.current = null;
+      lastSnappedBtnRef.current = null;
+      scheduleTick();
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && !finePointerRef.current) return;
+      const hero = heroRef.current;
+      const shell = shellRef.current;
+      if (!hero || !shell) return;
+      const heroRect = hero.getBoundingClientRect();
+
+      const mx = e.clientX - heroRect.left;
+      const my = e.clientY - heroRect.top;
+      if (mx < 0 || mx > heroRect.width || my < 0 || my > heroRect.height) {
+        resetPointer();
+        return;
+      }
+
+      const shellRect = shell.getBoundingClientRect();
+      pointerXRef.current = mx;
+      pointerPosRef.current = {
+        x: e.clientX - shellRect.left,
+        y: e.clientY - shellRect.top,
+      };
+      scheduleTick();
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("mouseleave", resetPointer);
+    window.addEventListener("blur", resetPointer);
 
     return () => {
       motionQuery.removeEventListener("change", onMotionChange);
       pointerQuery.removeEventListener("change", onPointerChange);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("mouseleave", resetPointer);
+      window.removeEventListener("blur", resetPointer);
       ro.disconnect();
       if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
       if (scrollAnimRef.current !== null) cancelAnimationFrame(scrollAnimRef.current);
     };
   }, [measure, scheduleTick]);
-
-  const handleHeroPointerMove = useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== "mouse" && !finePointerRef.current) return;
-      const hero = heroRef.current;
-      const shell = shellRef.current;
-      if (!hero || !shell) return;
-      const heroRect = hero.getBoundingClientRect();
-      const shellRect = shell.getBoundingClientRect();
-
-      const mx = e.clientX - heroRect.left;
-      const my = e.clientY - heroRect.top;
-      if (my < 0 || my > heroRect.height) return;
-
-      pointerXRef.current = Math.max(0, Math.min(heroRect.width, mx));
-      pointerPosRef.current = {
-        x: e.clientX - shellRect.left,
-        y: e.clientY - shellRect.top,
-      };
-      scheduleTick();
-    },
-    [scheduleTick]
-  );
-
-  const handleHeroPointerLeave = useCallback(() => {
-    pointerXRef.current = null;
-    pointerPosRef.current = null;
-    lastSnappedBtnRef.current = null;
-    scheduleTick();
-  }, [scheduleTick]);
 
   const handleHeroClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
@@ -667,8 +680,6 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
           ref={heroRef}
           className="portfolio-hero"
           aria-label="Introduction"
-          onPointerMove={handleHeroPointerMove}
-          onPointerLeave={handleHeroPointerLeave}
           onClick={handleHeroClick}
         >
           {/* Semantic & interactive primary light layer */}

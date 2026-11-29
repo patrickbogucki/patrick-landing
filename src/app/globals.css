@@ -432,17 +432,13 @@
   opacity: 1;
 }
 
-.kinetic-slash.is-interactive {
+.kinetic-slash.is-interactive.is-locked {
   pointer-events: auto;
   cursor: pointer;
 }
 
-.kinetic-slash.is-interactive.is-snapped {
-  pointer-events: none;
-}
-
-/* Generous invisible click target around the angled bar */
-.kinetic-slash.is-interactive::before {
+/* Generous invisible click target around the locked angled bar */
+.kinetic-slash.is-interactive.is-locked::before {
   content: "";
   position: absolute;
   inset: -6px -14px;
@@ -459,18 +455,19 @@
   width: 100%;
   height: 100%;
   background-color: var(--acid);
+  transform: scaleX(1);
   transition:
     box-shadow 180ms ease,
     transform 180ms ease;
 }
 
 @media (hover: hover) {
-  .kinetic-slash.is-interactive:hover .kinetic-slash-bar {
+  .kinetic-slash.is-interactive.is-locked:hover .kinetic-slash-bar {
     transform: scaleX(1.26);
   }
 }
 
-.kinetic-slash.is-interactive:active .kinetic-slash-bar {
+.kinetic-slash.is-interactive.is-locked:active .kinetic-slash-bar {
   transform: scaleX(1.12) scaleY(0.97);
 }
 
@@ -493,6 +490,7 @@
   inset: -48px -64px;
   pointer-events: none;
   z-index: -1;
+  scale: 1;
   background: radial-gradient(
     ellipse 64% 56% at 50% 50%,
     rgb(57 255 20 / 90%) 0%,
@@ -912,8 +910,8 @@
   .chamfer-btn-link:hover .chamfer-btn-face svg,
   .chamfer-btn-link:focus-visible .chamfer-btn-face svg,
   .chamfer-btn-face.is-active svg,
-  .kinetic-slash.is-interactive:hover .kinetic-slash-bar,
-  .kinetic-slash.is-interactive:active .kinetic-slash-bar,
+  .kinetic-slash.is-interactive.is-locked:hover .kinetic-slash-bar,
+  .kinetic-slash.is-interactive.is-locked:active .kinetic-slash-bar,
   .project-card-link:hover .project-card-surface,
   .project-card-link:focus-visible .project-card-surface,
   .project-card-link:active .project-card-surface,
