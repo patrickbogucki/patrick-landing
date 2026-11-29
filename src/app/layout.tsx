@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -36,6 +37,7 @@ export default function RootLayout({
         className={`${archivo.variable} ${jetbrainsMono.variable} antialiased bg-[#0A0A0A] text-[#F4F4F2] selection:bg-[#39FF14] selection:text-[#0A0A0A]`}
       >
         {children}
+        <Analytics />
       </body>
     </html>
   );
