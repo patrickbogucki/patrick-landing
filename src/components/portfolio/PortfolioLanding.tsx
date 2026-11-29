@@ -780,7 +780,6 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
         >
           <AnimatedDotGrid variant="projects" onReady={() => setProjectsDotsReady(true)} />
           <div className="projects-head">
-            <p className="projects-kicker">Selected work</p>
             <h2 id="projects-title" className="projects-title">
               <span
                 ref={projSlashRef}
