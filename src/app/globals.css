@@ -133,6 +133,27 @@
   will-change: clip-path;
 }
 
+.hero-dark.has-animated-dots,
+.projects-section.has-animated-dots {
+  background-image: none;
+}
+
+.dot-grid-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hero-dark .hero-ui,
+.hero-dark .hero-name,
+.hero-dark .hero-scroll-cue {
+  z-index: 1;
+}
+
 /* Lightweight static micro-grain tile (replaces heavy live feTurbulence filter) */
 .hero-grain {
   position: absolute;
@@ -537,6 +558,7 @@
 
 .projects-section {
   position: relative;
+  overflow: hidden;
   min-height: 100svh;
   box-sizing: border-box;
   padding: 104px 56px 64px;
@@ -551,6 +573,8 @@
 }
 
 .projects-head {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -590,6 +614,8 @@
 }
 
 .projects-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 24px;
@@ -732,6 +758,8 @@
 }
 
 .projects-footer {
+  position: relative;
+  z-index: 1;
   margin-top: auto;
   padding-top: 16px;
 }

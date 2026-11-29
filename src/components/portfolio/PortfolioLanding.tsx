@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronsDown } from "lucide-react";
+import { AnimatedDotGrid } from "./AnimatedDotGrid";
 import { ChamferButton } from "./ChamferButton";
 import { ProjectCard, type PortfolioProject } from "./ProjectCard";
 
@@ -125,6 +126,8 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
   const [isSplitLocked, setIsSplitLocked] = useState(false);
   const [slashInteractive, setSlashInteractive] = useState(false);
   const [slashSnapped, setSlashSnapped] = useState(false);
+  const [heroDotsReady, setHeroDotsReady] = useState(false);
+  const [projectsDotsReady, setProjectsDotsReady] = useState(false);
 
   const activeBtnRef = useRef<string | null>(null);
   const lastSnappedBtnRef = useRef<string | null>(null);
@@ -672,7 +675,12 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
           </div>
 
           {/* Visual-only clipped dark mirror layer (pointer-events: none, no interactive elements) */}
-          <div ref={darkLayerRef} className="hero-layer hero-dark" aria-hidden="true">
+          <div
+            ref={darkLayerRef}
+            className={`hero-layer hero-dark${heroDotsReady ? " has-animated-dots" : ""}`}
+            aria-hidden="true"
+          >
+            <AnimatedDotGrid variant="hero" onReady={() => setHeroDotsReady(true)} />
             <div className="hero-ui">
               <p className="hero-hello">Hello, I&apos;m</p>
               <div className="hero-contact">
@@ -713,9 +721,10 @@ export function PortfolioLanding({ projects }: PortfolioLandingProps) {
         <section
           ref={projectsSectionRef}
           id="projects"
-          className="projects-section"
+          className={`projects-section${projectsDotsReady ? " has-animated-dots" : ""}`}
           aria-labelledby="projects-title"
         >
+          <AnimatedDotGrid variant="projects" onReady={() => setProjectsDotsReady(true)} />
           <div className="projects-head">
             <p className="projects-kicker">Selected work</p>
             <h2 id="projects-title" className="projects-title">
